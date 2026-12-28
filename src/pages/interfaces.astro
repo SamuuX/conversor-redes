@@ -1,0 +1,104 @@
+---
+import Base from '../layouts/Base.astro';
+import Campo from '../components/Campo.astro';
+import Salida from '../components/Salida.astro';
+import Logica from '../components/Logica.astro';
+---
+<Base titulo="Configurar interfaces en Cisco, Linux y Windows, y EUI-64"
+  descripcion="Genera los comandos para poner IP y máscara a una interfaz en Cisco IOS, Linux o Windows, y calcula el identificador EUI-64 desde la MAC.">
+  <form class="tarjeta" id="formulario" autocomplete="off">
+    <h1 class="titulo">Interfaces de red</h1>
+    <p class="subtitulo">Elige el sistema, escribe los datos de la interfaz y obtén los comandos.</p>
+    <fieldset class="mb-6">
+      <legend class="etiqueta">Sistema</legend>
+      <div class="grid grid-cols-3 gap-2 text-center text-sm">
+        {[['cisco', 'Cisco IOS'], ['linux', 'Linux'], ['windows', 'Windows']].map(([v, n], i) => (
+          <label class="cursor-pointer rounded-md border border-borde bg-campo py-2 has-checked:border-lima has-checked:text-lima has-focus-visible:outline-2 has-focus-visible:outline-lima">
+            <input type="radio" name="sistema" value={v} checked={i === 0} class="sr-only" />{n}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+    <div class="rejilla">
+      <div class="sm:col-span-2">
+        <Campo id="nombre" etiqueta="Nombre de la interfaz" ayuda="Tal como aparece en tu equipo." />
+      </div>
+      <Campo id="ipv4" etiqueta="Dirección IPv4" ayuda="Deja vacío si solo usas IPv6." />
+      <Campo id="masc" etiqueta="Máscara o prefijo IPv4" ayuda="Prefijo de 0 a 32 o máscara con puntos." />
+      <Campo id="ipv6" etiqueta="Dirección IPv6" ayuda="Deja vacío si solo usas IPv4." />
+      <Campo id="pre6" etiqueta="Prefijo IPv6" ayuda="De 0 a 128." />
+    </div>
+    <p class="error" id="err" role="alert"></p>
+    <div class="mt-6">
+      <span class="etiqueta">Comandos</span>
+      <pre class="salida whitespace-pre-wrap" tabindex="0"><code id="comandos"></code></pre>
+      <p class="ayuda" id="nota"></p>
+    </div>
+
+    <h2 class="mt-10 border-t border-borde pt-8 text-lg font-bold">Identificador de interfaz EUI-64</h2>
+    <p class="mt-1 mb-5 text-sm text-suave">Muchos sistemas actuales usan identificadores aleatorios; EUI-64 es la forma clásica de derivarlo desde la MAC.</p>
+    <div class="rejilla">
+      <Campo id="mac" etiqueta="Dirección MAC" ayuda="12 dígitos hexadecimales." />
+      <Campo id="red64" etiqueta="Prefijo /64 (opcional)" ayuda="Para formar tu dirección completa." />
+    </div>
+    <p class="error" id="errmac" role="alert"></p>
+    <div class="rejilla mt-6">
+      <Salida id="id" etiqueta="Identificador de interfaz" />
+      <Salida id="local" etiqueta="Dirección de enlace local" />
+      <Salida id="global" etiqueta="Dirección con tu prefijo" />
+    </div>
+    <button type="reset" class="boton">Limpiar</button>
+  </form>
+  <Logica />
+</Base>
+
+<script>
+  import { comandos, type Sistema } from '../lib/comandos';
+  import { analizarMAC } from '../lib/eui64';
+  import { $, mostrarPasos, mostrarError } from '../scripts/ui';
+
+  const NOTAS: Record<Sistema, string> = {
+    cisco: 'Los cambios quedan en la configuración activa. Para conservarlos tras reiniciar: copy running-config startup-config.',
+    linux: 'Estos cambios se pierden al reiniciar.',
+    windows: 'Ejecútalos en PowerShell como administrador. Si la interfaz usa DHCP, asignar una IP fija lo desactiva.',
+  };
+  const form = $<HTMLFormElement>('formulario');
+  const sistema = () => form.querySelector<HTMLInputElement>('input[name="sistema"]:checked')!.value as Sistema;
+
+  function actualizarComandos() {
+    $('comandos').textContent = '';
+    $('nota').textContent = '';
+    mostrarError('err', '');
+    const d = { nombre: $('nombre').value, ipv4: $('ipv4').value, mascara: $('masc').value, ipv6: $('ipv6').value, prefijo6: $('pre6').value };
+    // Se espera a que estén los datos mínimos antes de avisar errores.
+    if (!d.nombre.trim() || (!d.ipv4.trim() && !d.ipv6.trim())) return;
+    if (d.ipv4.trim() && !d.mascara.trim() && !d.ipv4.includes('/')) return;
+    if (d.ipv6.trim() && !d.prefijo6.trim() && !d.ipv6.includes('/')) return;
+    try {
+      $('comandos').textContent = comandos(sistema(), d).join('\n');
+      $('nota').textContent = NOTAS[sistema()];
+    } catch (e) {
+      mostrarError('err', (e as Error).message);
+    }
+  }
+
+  function actualizarMAC() {
+    ['id', 'local', 'global'].forEach((i) => ($<HTMLOutputElement>(i).textContent = ''));
+    mostrarError('errmac', '');
+    mostrarPasos([]);
+    if (!$('mac').value.trim()) return;
+    try {
+      const r = analizarMAC($('mac').value, $('red64').value);
+      $<HTMLOutputElement>('id').textContent = r.id;
+      $<HTMLOutputElement>('local').textContent = r.enlaceLocal;
+      $<HTMLOutputElement>('global').textContent = r.global ?? '';
+      mostrarPasos(r.pasos);
+    } catch (e) {
+      mostrarError('errmac', (e as Error).message);
+    }
+  }
+
+  form.addEventListener('input', () => { actualizarComandos(); actualizarMAC(); });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('reset', () => setTimeout(() => { actualizarComandos(); actualizarMAC(); }));
+</script>

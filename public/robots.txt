@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://samuux.github.io/conversor-redes/sitemap-index.xml

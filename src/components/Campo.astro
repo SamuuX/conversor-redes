@@ -1,0 +1,10 @@
+---
+interface Props { id: string; etiqueta: string; ayuda?: string }
+const { id, etiqueta, ayuda } = Astro.props;
+---
+<div>
+  <label class="etiqueta" for={id}>{etiqueta}</label>
+  <input id={id} class="campo" autocomplete="off" autocapitalize="off" spellcheck="false"
+    aria-describedby={ayuda ? `${id}-ayuda` : undefined} />
+  {ayuda && <p class="ayuda" id={`${id}-ayuda`}>{ayuda}</p>}
+</div>

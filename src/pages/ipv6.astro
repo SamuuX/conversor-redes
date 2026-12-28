@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import Campo from '../components/Campo.astro';
+import Salida from '../components/Salida.astro';
+import Logica from '../components/Logica.astro';
+const salidas = [
+  ['comprimida', 'Forma comprimida'], ['completa', 'Forma completa'], ['tipo', 'Tipo'], ['red', 'Red (primera dirección)'],
+  ['ultima', 'Última dirección'], ['total', 'Cantidad de direcciones'], ['binario', 'Binario (128 bits)'], ['decimal', 'Como número decimal'],
+];
+---
+<Base titulo="Calculadora IPv6: comprimir, expandir y calcular prefijos"
+  descripcion="Expande o comprime direcciones IPv6, calcula el rango de un prefijo y revisa cada grupo en hexadecimal y binario.">
+  <form class="tarjeta" id="formulario" autocomplete="off">
+    <h1 class="titulo">IPv6</h1>
+    <p class="subtitulo">Escribe una dirección para verla completa, comprimida y en binario.</p>
+    <div class="rejilla">
+      <Campo id="ip" etiqueta="Dirección IPv6" ayuda="Grupos hexadecimales separados por «:». Puedes añadir /prefijo." />
+      <Campo id="pre" etiqueta="Prefijo (opcional)" ayuda="De 0 a 128. Sin prefijo no se calcula el rango." />
+    </div>
+    <p class="error" id="err" role="alert"></p>
+    <div class="rejilla mt-8 border-t border-borde pt-8">
+      {salidas.map(([id, etiqueta]) => <Salida id={id} etiqueta={etiqueta} />)}
+    </div>
+    <button type="reset" class="boton">Limpiar</button>
+  </form>
+  <Logica />
+  <section class="px-2 text-sm text-suave">
+    <h2 class="mb-1 font-semibold text-texto">128 bits en 8 grupos</h2>
+    <p class="max-w-prose">Cada grupo son 16 bits. IPv6 no usa broadcast: para hablar con varios equipos se usa multicast. En una red local lo habitual es un prefijo /64.</p>
+  </section>
+</Base>
+
+<script>
+  import { analizarIPv6 } from '../lib/ipv6';
+  import { $, mostrarPasos, mostrarError } from '../scripts/ui';
+
+  const form = $<HTMLFormElement>('formulario');
+  const vaciar = () => {
+    form.querySelectorAll('output').forEach((o) => (o.textContent = ''));
+    mostrarError('err', '');
+    mostrarPasos([]);
+  };
+  form.addEventListener('input', () => {
+    vaciar();
+    if (!$('ip').value.trim()) return;
+    try {
+      const r = analizarIPv6($('ip').value, $('pre').value);
+      for (const id of ['comprimida', 'completa', 'tipo', 'red', 'ultima', 'total', 'binario', 'decimal'] as const)
+        $<HTMLOutputElement>(id).textContent = r[id] ?? '';
+      mostrarPasos(r.pasos);
+    } catch (e) {
+      mostrarError('err', (e as Error).message);
+    }
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  form.addEventListener('reset', vaciar);
+</script>

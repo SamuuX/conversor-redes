@@ -1,0 +1,59 @@
+---
+import Base from '../layouts/Base.astro';
+import Logica from '../components/Logica.astro';
+const campos = [
+  [10, 'Representación decimal'],
+  [2, 'Representación binaria'],
+  [8, 'Representación octal'],
+  [16, 'Representación hexadecimal'],
+] as const;
+---
+<Base titulo="Conversor decimal, binario, octal y hexadecimal paso a paso"
+  descripcion="Convierte números entre decimal, binario, octal y hexadecimal y mira cada división y suma del cálculo. En español y gratis.">
+  <form class="tarjeta" id="formulario" autocomplete="off">
+    <h1 class="titulo">Conversor de bases</h1>
+    <p class="subtitulo">Escribe un número en cualquier campo y mira su equivalente en las otras bases.</p>
+    <div class="rejilla">
+      {campos.map(([base, etiqueta]) => (
+        <div>
+          <label class="etiqueta" for={`b${base}`}>{etiqueta}:</label>
+          <input id={`b${base}`} data-base={base} class="campo" autocomplete="off" spellcheck="false" />
+          <p class="error" id={`e${base}`} role="alert"></p>
+        </div>
+      ))}
+    </div>
+    <button type="reset" class="boton">Limpiar</button>
+  </form>
+  <Logica />
+  <section class="px-2 text-sm text-suave">
+    <h2 class="mb-1 font-semibold text-texto">Para qué sirve cada base en redes</h2>
+    <p class="max-w-prose">El binario es lo que viaja por la red y lo que usa una máscara. El hexadecimal resume cuatro bits en un dígito y aparece en las direcciones MAC e IPv6. El decimal es la forma habitual de escribir IPv4. El octal agrupa de a tres bits y es común en permisos de Linux.</p>
+  </section>
+</Base>
+
+<script>
+  import { leer, formatear, pasosBases, type Base } from '../lib/bases';
+  import { $, mostrarPasos, mostrarError } from '../scripts/ui';
+
+  const todas: Base[] = [10, 2, 8, 16];
+  const limpiarErrores = () => todas.forEach((b) => mostrarError(`e${b}`, '', `b${b}`));
+
+  $<HTMLFormElement>('formulario').addEventListener('input', (ev) => {
+    const campo = ev.target as HTMLInputElement;
+    const origen = Number(campo.dataset.base) as Base;
+    limpiarErrores();
+    const otras = todas.filter((b) => b !== origen);
+    try {
+      if (!campo.value.trim()) throw null;
+      const n = leer(campo.value, origen);
+      otras.forEach((b) => ($(`b${b}`).value = formatear(n, b)));
+      mostrarPasos(pasosBases(n, origen, campo.value));
+    } catch (e) {
+      otras.forEach((b) => ($(`b${b}`).value = ''));
+      mostrarPasos([]);
+      if (e instanceof Error) mostrarError(`e${origen}`, e.message, `b${origen}`);
+    }
+  });
+  $<HTMLFormElement>('formulario').addEventListener('submit', (e) => e.preventDefault());
+  $<HTMLFormElement>('formulario').addEventListener('reset', () => { limpiarErrores(); mostrarPasos([]); });
+</script>

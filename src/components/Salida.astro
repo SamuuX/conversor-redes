@@ -1,0 +1,8 @@
+---
+interface Props { id: string; etiqueta: string }
+const { id, etiqueta } = Astro.props;
+---
+<div>
+  <span class="etiqueta">{etiqueta}</span>
+  <output id={id} class="salida" aria-label={etiqueta}></output>
+</div>

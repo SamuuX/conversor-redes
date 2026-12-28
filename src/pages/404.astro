@@ -1,0 +1,10 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base titulo="Página no encontrada" descripcion="La dirección que abriste no existe en el conversor." indexar={false}>
+  <div class="tarjeta text-center">
+    <h1 class="titulo">Página no encontrada</h1>
+    <p class="subtitulo">Esa dirección no existe.</p>
+    <a class="boton block" href={import.meta.env.BASE_URL.replace(/\/?$/, '/')}>Volver al conversor</a>
+  </div>
+</Base>
